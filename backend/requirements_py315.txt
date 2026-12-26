@@ -1,0 +1,9 @@
+# CPython 3.15 x64; the installer first installs official CUDA wheels.
+torch==2.14.1+cu130
+torchvision==0.29.1+cu130
+rawpy==0.28.0
+ultralytics==8.4.255
+numpy>=2.5,<2.6
+opencv-python>=4.14,<5
+Pillow>=13,<14
+lxml>=6.2,<7

@@ -57,3 +57,25 @@ pending = function(p) end
 options({}, "restore", 1, "airplane")
 assert(tonumber(prefs.airplane_margin)==25 and tonumber(prefs.bird_margin)==10)
 print("Lua preset isolation/migration mock test passed")
+
+pending = function(p) assert(p.scene_preset=="balanced") end
+local default = options({}, "scan", 1, "airplane")
+assert(tonumber(default[9])==.55 and tonumber(default[10])==.10)
+pending = function(p) p.scene_preset="strict" end
+local strict = options({}, "scan", 1, "airplane")
+assert(tonumber(strict[9])==.65 and tonumber(strict[10])==.15)
+pending = function(p) p.scene_preset="loose" end
+local loose = options({}, "apply", 1, "airplane")
+assert(tonumber(loose[9])==.45 and tonumber(loose[10])==.05)
+pending = function(p) p.scene_preset="custom";p.scene_minimum="0.48";p.scene_gap="0.08" end
+local custom = options({}, "apply", 1, "airplane")
+assert(tonumber(custom[9])==.48 and tonumber(custom[10])==.08)
+pending = function(p) assert(p.scene_preset=="custom" and tonumber(p.scene_minimum)==.48 and tonumber(p.scene_gap)==.08) end
+local saved = options({}, "scan", 1, "airplane")
+assert(tonumber(saved[9])==.48 and tonumber(saved[10])==.08)
+pending = function(p) p.scene_gap="-0.1" end
+assert(not pcall(options, {}, "scan", 1, "airplane"))
+pending = function(p) assert(p.scene=="all" and p.scene_preset=="balanced") end
+local bird = options({}, "scan", 1, "bird")
+assert(bird[8]=="all" and prefs.bird_scene_preset==nil)
+print("Lua scene presets/custom values/validation/persistence mock test passed")

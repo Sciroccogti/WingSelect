@@ -26,7 +26,7 @@ if errorlevel 1 goto wrong_version
 
 "%PY%" -m pip install --upgrade pip
 if errorlevel 1 goto fail
-"%PY%" -m pip install --only-binary=:all: torch==2.14.1+cu130 torchvision==0.29.1+cu130 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.org/simple
+"%PY%" -m pip install --only-binary=:all: torch==2.14.1+cu130 torchvision==0.29.1+cu130 --index-url https://download.pytorch.org/whl/cu130
 if errorlevel 1 goto fail
 "%PY%" -m pip install --only-binary=:all: -r backend\requirements_py315.txt
 if errorlevel 1 goto fail

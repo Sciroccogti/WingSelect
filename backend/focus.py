@@ -137,7 +137,7 @@ class FocusMatcher:
             known=known or bool(local)
             hit=any(point_in_polygon(p,x-l,y-t) for p in local)
         if cancel(): raise InterruptedError()
-        note=f"AF centre=({x/w:.5f}, {y/h:.5f}); frame={frame}; preview={w}x{h}"
+        note=f"AF centre=({x/w:.5f}, {y/h:.5f}); frame={frame}; preview={w}x{h}; source={image.info.get('airshow_preview_source','embedded preview')}"
         return ("hit" if hit else "miss" if known else "unknown"),note
 
 def setup_focus(root):

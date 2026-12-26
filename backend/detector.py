@@ -5,32 +5,174 @@ import math
 from pathlib import Path
 from crop_core import Skip
 
+ROOT = Path(__file__).resolve().parents[1]
+RAW_FALLBACK_FLAG = ROOT / "state" / "allow_raw_preview_fallback"
+
+def aspect_matches(w, h, sw, sh):
+    return min(w,h,sw,sh)>0 and abs((w/h)/(sw/sh)-1)<=0.025
+
+def padded_sony_crop(sw, sh, cw, ch):
+    """Recognize a near-full-size crop within a 512-aligned Sony RAW storage grid.
+    Never use preview dimensions as proof of the effective RAW dimensions.
+    Restrict to less than one tile of padding per axis; large intentional
+    aspect-ratio or APS-C crops must still pass the normal guard.
+    """
+    return (sw>0 and sh>0 and sw%512==0 and sh%512==0
+            and 0<cw<=sw and 0<ch<=sh
+            and sw-cw<512 and sh-ch<512 and (cw,ch)!=(sw,sh)
+            and cw/sw>=0.9 and ch/sh>=0.9)
+
+def metadata_crop(path, sw, sh, notes):
+    """Read explicit Sony/standard default crop size, not raw IFD image width."""
+    import json
+    import os
+    import subprocess
+    import tempfile
+    from focus import exiftool_path, numbers, tag_values
+    try:
+        exe=exiftool_path(ROOT)
+    except RuntimeError:
+        notes.append("Crop metadata: ExifTool unavailable")
+        return None
+    full=os.path.abspath(os.fspath(path))
+    if "\n" in full or "\r" in full:
+        return None
+    try:
+        with tempfile.TemporaryDirectory(dir=ROOT,prefix="cropmeta-") as temp:
+            args=Path(temp)/"path.args"
+            args.write_text(full+"\n",encoding="utf-8")
+            proc=subprocess.run([exe,"-charset","filename=UTF8","-j","-G1","-a",
+                "-SonyCropSize","-DefaultCropSize","-@",str(args)],
+                stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=30,
+                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+            rows=json.loads(proc.stdout.decode("utf-8-sig"))
+            if not rows or not isinstance(rows[0],dict): return None
+            vals=tag_values(rows[0],"SonyCropSize")+tag_values(rows[0],"DefaultCropSize")
+            parsed=[numbers(v,2) for v in vals]
+            if not parsed or any(v is None or v!=parsed[0] for v in parsed):
+                notes.append("Crop metadata missing or conflicting")
+                return None
+            cw,ch=map(int,parsed[0])
+            notes.append(f"ExifTool crop={cw}x{ch}")
+            return (cw,ch) if padded_sony_crop(sw,sh,cw,ch) else None
+    except (OSError,ValueError,TypeError,subprocess.TimeoutExpired):
+        notes.append("Crop metadata unreadable")
+        return None
+
+def effective_dimensions(path, sizes, sw, sh, notes):
+    # Only correct the known block-padded Sony ARW case; a normal
+    # rectangular RAW remains subject to the original aspect check.
+    if path.suffix.lower()!=".arw" or sw%512 or sh%512:
+        return sw,sh
+    cw,ch=getattr(sizes,"crop_width",0) or 0,getattr(sizes,"crop_height",0) or 0
+    if padded_sony_crop(sw,sh,cw,ch):
+        notes.append(f"LibRaw crop={cw}x{ch}")
+        return cw,ch
+    return metadata_crop(path,sw,sh,notes) or (sw,sh)
+
+def candidate_preview(data, sw, sh, source, notes):
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            w,h=im.size
+            notes.append(f"{source}={w}x{h}")
+            if im.format != "JPEG" or min(w,h)<320:
+                return None
+            if im.getexif().get(274,1)!=1 or not aspect_matches(w,h,sw,sh):
+                return None
+            image=im.convert("RGB")
+            image.info["airshow_preview_source"]=source
+            return image
+    except (OSError, ValueError, SyntaxError):
+        notes.append(f"{source}=unreadable")
+        return None
+
+def alternate_previews(path, sw, sh, notes):
+    """Try other independently extracted JPEG tags; never resize unequal aspect ratios."""
+    import os
+    import subprocess
+    import tempfile
+    from focus import exiftool_path
+    try:
+        exe=exiftool_path(ROOT)
+    except RuntimeError:
+        notes.append("ExifTool unavailable")
+        return None
+    best=None
+    # A UTF-8 argfile avoids passing non-ASCII photo paths through the shell.
+    with tempfile.TemporaryDirectory(dir=ROOT,prefix="preview-") as temp:
+        args=Path(temp)/"path.args"
+        full=os.path.abspath(os.fspath(path))
+        if "\n" in full or "\r" in full:
+            return None
+        args.write_text(full+"\n",encoding="utf-8")
+        for tag in ("JpgFromRaw","PreviewImage","OtherImage"):
+            try:
+                result=subprocess.run([exe,"-charset","filename=UTF8","-b","-"+tag,"-@",str(args)],
+                    stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=30,
+                    creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+                if not result.stdout:
+                    notes.append(f"{tag}=missing")
+                    continue
+                im=candidate_preview(result.stdout,sw,sh,tag,notes)
+                if im is not None:
+                    if best is None or im.width*im.height>best.width*best.height:
+                        if best is not None: best.close()
+                        best=im
+                    else: im.close()
+            except (OSError,subprocess.TimeoutExpired):
+                notes.append(f"{tag}=extraction failed")
+    return best
+
 def embedded_preview(path: Path):
     import rawpy
     from PIL import Image
     try:
         raw = rawpy.imread(str(path))
     except (OSError, rawpy.LibRawIOError, UnicodeError):
-        # LibRaw filename handling differs across Windows builds.
         with path.open("rb") as f:
             raw = rawpy.imread(f)
+    notes=[]
     with raw:
         sizes = raw.sizes
         if sizes.flip != 0:
             raise Skip("Rotated or mirrored RAW; skipped")
-        preview = raw.extract_thumb()
-        if preview.format != rawpy.ThumbFormat.JPEG:
-            raise Skip("No embedded JPEG available; no RAW decoding fallback")
-        with Image.open(io.BytesIO(preview.data)) as im:
-            if im.getexif().get(274, 1) != 1:
-                raise Skip("Rotated embedded JPEG; skipped")
-            w, h = im.size
-            if min(w, h) < 320:
-                raise Skip("Embedded JPEG too small")
-            sw, sh = sizes.width, sizes.height
-            if not sw or not sh or abs((w/h)/(sw/sh) - 1) > 0.025:
-                raise Skip("Preview and RAW aspect ratios differ")
-            return im.convert("RGB")
+        sw,sh=sizes.width,sizes.height
+        if not sw or not sh:
+            raise Skip("Invalid RAW visible dimensions")
+        original_sw,original_sh=sw,sh
+        # Resolve the effective crop before trying previews; the correction
+        # uses explicit crop metadata and is limited to padded Sony grids.
+        sw,sh=effective_dimensions(Path(path),sizes,sw,sh,notes)
+        corrected=(sw,sh)!=(original_sw,original_sh)
+        source="LibRaw JPEG" if not corrected else f"LibRaw JPEG (effective crop {sw}x{sh})"
+        try:
+            preview=raw.extract_thumb()
+            if preview.format==rawpy.ThumbFormat.JPEG:
+                im=candidate_preview(preview.data,sw,sh,source,notes)
+                if im is not None: return im
+            else: notes.append("LibRaw preview not JPEG")
+        except (rawpy.LibRawError,OSError,ValueError):
+            notes.append("LibRaw preview unavailable")
+        im=alternate_previews(path,sw,sh,notes)
+        if im is not None: return im
+        if RAW_FALLBACK_FLAG.is_file():
+            # Explicit opt-in only. The pixel data is rendered into memory, not written back.
+            try:
+                rgb=raw.postprocess(half_size=True,user_flip=0,use_camera_wb=True,output_bps=8)
+                im=Image.fromarray(rgb).convert("RGB")
+                notes.append(f"half RAW={im.width}x{im.height}")
+                if aspect_matches(im.width,im.height,sw,sh) and min(im.size)>=320:
+                    im.info["airshow_preview_source"]="half-size RAW render"
+                    return im
+                im.close()
+            except (rawpy.LibRawError,OSError,ValueError) as e:
+                notes.append(f"half RAW failed: {type(e).__name__}")
+        else:
+            notes.append("half-size RAW fallback disabled")
+        raise Skip("Preview and RAW aspect ratios differ or no usable preview; "
+                   + f"RAW={original_sw}x{original_sh}; " 
+                   + (f"effective={sw}x{sh}; " if corrected else "") + "; ".join(notes))
 
 def positions(n, tile, stride):
     if n <= tile:
@@ -107,6 +249,7 @@ class Detector:
     def detect_image(self, im, cancel=lambda: False):
         from PIL import Image
         w, h = im.size
+        self.last_preview = im.info.get("airshow_preview_source","embedded preview")
         boxes = self.predict(im)
         if cancel():
             raise InterruptedError("Cancelled")

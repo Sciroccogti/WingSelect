@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"backend"))
 from scene import decide_scene,FlightOnlyDetector
 from focus import focus_point,point_in_polygon,FocusMatcher,run_focus_job
 from crop_core import Skip
-from main import manifest
+from main import manifest,run_job
 
 class SceneTests(unittest.TestCase):
     def test_conservative_classes(self):
@@ -35,6 +35,46 @@ class SceneTests(unittest.TestCase):
             job=Path(t)
             (job/"manifest.txt").write_text("AIRSHOWSELECT3\napply\n0.2\n0.25\nbalanced\noriginal\nauto\nairplane\nall\nflight\nA.ARW\n")
             self.assertEqual(manifest(job,extended=True)[-2],"flight")
+    def test_user_scene_presets(self):
+        scores=dict(flight=.600,indoor=.019,ground=.007,other=.374)
+        self.assertEqual(decide_scene(scores,.65,.15),"unknown")
+        self.assertEqual(decide_scene(scores,.55,.10),"flight")
+        self.assertEqual(decide_scene(scores,.45,.05),"flight")
+        self.assertEqual(decide_scene(scores,.55,.25),"unknown")
+        # A non-flight winner is never accepted, even with low thresholds.
+        self.assertNotEqual(decide_scene(dict(flight=.40,indoor=.41,ground=.1,other=.09),.25,0),"flight")
+        self.assertEqual(decide_scene(dict(flight=.5,indoor=.5,ground=0,other=0),.25,0),"unknown")
+    def test_v4_manifest_and_dispatch(self):
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);job=root/"job";job.mkdir()
+            raw=root/"a.ARW";raw.write_bytes(b"raw")
+            path=job/"manifest.txt"
+            path.write_text("\n".join(["AIRSHOWSELECT4","scan",".2",".25","balanced","original","auto","airplane","all","flight",".55",".10",str(raw)]))
+            self.assertEqual(manifest(job,extended=True,with_thresholds=True)[-4:],("flight",.55,.10,[raw]))
+            d=Mock();d.description="test";d.detect_image.return_value=(800,600,[(100,100,200,200)])
+            c=Mock();c.classify.return_value=("unknown",dict(flight=.600,indoor=.019,ground=.007,other=.374))
+            with patch("main.STATE",root/"state"),patch("detector.Detector",return_value=d),patch("scene.SceneClassifier",return_value=c),patch("detector.embedded_preview",return_value=Image.new("RGB",(800,600))):
+                self.assertEqual(run_job(job),0)
+            self.assertIn("Success: 1",(job/"summary.txt").read_text())
+            self.assertIn("minimum=0.550",(job/"report.tsv").read_text(encoding="utf-8-sig"))
+            self.assertIn("required gap=0.100",(job/"report.tsv").read_text(encoding="utf-8-sig"))
+            self.assertFalse(raw.with_suffix(".xmp").exists())
+            for bad in ("nan","1.01",".24"):
+                path.write_text("\n".join(["AIRSHOWSELECT4","scan",".2",".25","balanced","original","auto","airplane","all","flight",bad,".10",str(raw)]))
+                with self.assertRaises(ValueError): manifest(job,extended=True,with_thresholds=True)
+    def test_legacy_thresholds(self):
+        with tempfile.TemporaryDirectory() as t:
+            job=Path(t)
+            (job/"manifest.txt").write_text("AIRSHOWSELECT3\napply\n0.2\n0.25\nbalanced\noriginal\nauto\nairplane\nall\nflight\nA.ARW\n")
+            self.assertEqual(manifest(job,extended=True,with_thresholds=True)[-3:-1],(.65,.15))
+    def test_gap_enforced_in_wrapper(self):
+        d=Mock();d.description="test";c=Mock()
+        c.classify.return_value=("flight",dict(flight=.600,indoor=.019,ground=.007,other=.374))
+        wrapper=FlightOnlyDetector(d,c,.55,.25)
+        with patch("detector.embedded_preview",return_value=Image.new("RGB",(800,600))):
+            with self.assertRaisesRegex(Skip,"flight lead=0.226; minimum=0.550; required gap=0.250"):
+                wrapper.detect(Path("test.ARW"),lambda:False)
+        d.detect_image.assert_not_called()
 class FocusTests(unittest.TestCase):
     def test_coordinate_transform(self):
         x,y,f=focus_point({"Sony:FocusLocation":"6000 4000 4500 2000","Sony:FocusFrameSize":"100 80"},3000,2000)

@@ -44,6 +44,13 @@ local function options(context, operation, count, subject)
     p.targets = setting("targets", isBird and "largest" or "all")
     p.scene = isBird and "all" or setting("scene", "flight")
     p.focus_confidence = setting("focus_confidence", isBird and "0.20" or "0.25")
+    p.scene_preset = setting("scene_preset", "balanced")
+    p.scene_minimum = setting("scene_minimum", "0.55")
+    p.scene_gap = setting("scene_gap", "0.10")
+    local scenePresets = { strict = { .65, .15 }, balanced = { .55, .10 }, loose = { .45, .05 } }
+    if not scenePresets[p.scene_preset] and p.scene_preset ~= "custom" then
+        p.scene_preset = "balanced"
+    end
     local f = LrView.osFactory()
     local bind = LrView.bind
     local notice = operation == "scan"
@@ -82,6 +89,26 @@ local function options(context, operation, count, subject)
                     { title = "仅飞行表演（安全跳过室内/地面/不确定）", value = "flight" },
                     { title = "所有检测到飞机的照片", value = "all" },
                 }},
+            }
+            controls[#controls+1] = f:row {
+                f:static_text { title = "飞行场景筛选灵敏度", width_in_chars = 24 },
+                f:popup_menu { value = bind "scene_preset", items = {
+                    { title = "严格（0.65 / 0.15）", value = "strict" },
+                    { title = "均衡（0.55 / 0.10，推荐）", value = "balanced" },
+                    { title = "宽松（0.45 / 0.05）", value = "loose" },
+                    { title = "自定义（使用下方数值）", value = "custom" },
+                }},
+            }
+            controls[#controls+1] = f:row {
+                f:static_text { title = "自定义飞行最低得分（0.25–1）", width_in_chars = 32 },
+                f:edit_field { value = bind "scene_minimum", width_in_chars = 9 },
+            }
+            controls[#controls+1] = f:row {
+                f:static_text { title = "自定义领先分差（0–1）", width_in_chars = 32 },
+                f:edit_field { value = bind "scene_gap", width_in_chars = 9 },
+            }
+            controls[#controls+1] = f:static_text {
+                title = "仅在“仅飞行表演”中启用场景阈值。选“自定义”时才使用上方数值。", width_in_chars = 60, height_in_lines = 2
             }
         end
         controls[#controls+1] = f:row {
@@ -129,7 +156,7 @@ local function options(context, operation, count, subject)
         contents = f:column(controls), actionVerb = "开始" }
     if answer ~= "ok" then return nil end
     if operation == "restore" then
-        return { "0.2", "0.25", "balanced", "original", "auto", "airplane", "all", "all" }
+        return { "0.2", "0.25", "balanced", "original", "auto", "airplane", "all", "all", "0.65", "0.15" }
     end
     if operation == "focus" then
         local conf = tonumber(p.focus_confidence)
@@ -138,12 +165,27 @@ local function options(context, operation, count, subject)
             return nil
         end
         prefs[prefix .. "focus_confidence"] = tostring(conf)
-        return { "0.2", tostring(conf), "balanced", "original", p.device, subject, "all", "all" }
+        return { "0.2", tostring(conf), "balanced", "original", p.device, subject, "all", "all", "0.65", "0.15" }
     end
     local margin, conf = tonumber(p.margin), tonumber(p.confidence)
     if not margin or margin < 0 or margin > 80 or not conf or conf < .05 or conf > .95 then
         LrDialogs.message("参数错误", "留白应在 0–80%，置信度应在 0.05–0.95。", "error")
         return nil
+    end
+    local minimum, gap = .65, .15
+    if not isBird then
+        if p.scene_preset == "custom" then
+            minimum, gap = tonumber(p.scene_minimum), tonumber(p.scene_gap)
+            if not minimum or not gap or not (minimum >= .25 and minimum <= 1 and gap >= 0 and gap <= 1) then
+                LrDialogs.message("参数错误", "自定义飞行最低得分应在 0.25–1，领先分差应在 0–1。", "error")
+                return nil
+            end
+            prefs[prefix .. "scene_minimum"] = tostring(minimum)
+            prefs[prefix .. "scene_gap"] = tostring(gap)
+        else
+            minimum, gap = scenePresets[p.scene_preset][1], scenePresets[p.scene_preset][2]
+        end
+        prefs[prefix .. "scene_preset"] = p.scene_preset
     end
     prefs[prefix .. "margin"] = tostring(margin)
     prefs[prefix .. "confidence"] = tostring(conf)
@@ -152,7 +194,7 @@ local function options(context, operation, count, subject)
     prefs[prefix .. "device"] = p.device
     prefs[prefix .. "targets"] = p.targets
     prefs[prefix .. "scene"] = p.scene
-    return { tostring(margin/100), tostring(conf), p.mode, p.ratio, p.device, subject, p.targets, p.scene }
+    return { tostring(margin/100), tostring(conf), p.mode, p.ratio, p.device, subject, p.targets, p.scene, tostring(minimum), tostring(gap) }
 end
 
 local function run(context, operation, subject)
@@ -191,7 +233,7 @@ local function run(context, operation, subject)
     LrFileUtils.createAllDirectories(jobs)
     local job = LrFileUtils.chooseUniqueFileName(child(jobs, os.date("%Y%m%d-%H%M%S")))
     LrFileUtils.createAllDirectories(job)
-    local lines = { "AIRSHOWSELECT3", operation }
+    local lines = { "AIRSHOWSELECT4", operation }
     for _, v in ipairs(config) do lines[#lines+1] = v end
     for _, p in ipairs(paths) do
         if p:find("[\r\n]") then error("Unsupported newline in photo path") end

@@ -1,1 +1,6 @@
 /install_windows_py311.bat
+.venv
+jobs
+models
+state
+**/__pycache__/

@@ -109,7 +109,7 @@ def apply_one(db, raw, detector, margin, ratio, cancel):
             with db:
                 db.execute("UPDATE backups SET active=0 WHERE id=?", (backup_id,))
         raise
-    return f"{w}x{h}; {len(boxes)} boxes used; crop {rect}; {getattr(detector, 'last_scene', '')}"
+    return f"{w}x{h}; {len(boxes)} boxes used; crop {rect}; {getattr(detector, 'last_scene', '')}; preview={getattr(detector, 'last_preview', '')}"
 
 def restore_one(db, raw):
     key, size, mtime = identity(raw)
@@ -143,12 +143,19 @@ def scan_one(raw, detector, margin, ratio, cancel):
         raise Skip("Not an accessible ARW")
     w, h, boxes = detector.detect(raw, cancel)
     rect = rect_for_boxes(boxes, w, h, margin, ratio)
-    return f"{w}x{h}; {len(boxes)} boxes used; proposed crop {rect}; {getattr(detector, 'last_scene', '')}"
+    return f"{w}x{h}; {len(boxes)} boxes used; proposed crop {rect}; {getattr(detector, 'last_scene', '')}; preview={getattr(detector, 'last_preview', '')}"
 
-def manifest(job, extended=False):
+def manifest(job, extended=False, with_thresholds=False):
     lines = (job / "manifest.txt").read_text(encoding="utf-8-sig").splitlines()
     scene = "all"
-    if lines and lines[0] == "AIRSHOWSELECT3":
+    scene_minimum, scene_gap = .65, .15
+    if lines and lines[0] == "AIRSHOWSELECT4":
+        if len(lines) < 13:
+            raise ValueError("Incomplete version 4 job manifest")
+        op, margin, conf, mode, ratio, device, subject, targets, scene, scene_minimum, scene_gap = lines[1:12]
+        paths = lines[12:]
+        scene_minimum, scene_gap = float(scene_minimum), float(scene_gap)
+    elif lines and lines[0] == "AIRSHOWSELECT3":
         if len(lines) < 11:
             raise ValueError("Incomplete version 3 job manifest")
         op, margin, conf, mode, ratio, device, subject, targets, scene = lines[1:10]
@@ -173,12 +180,15 @@ def manifest(job, extended=False):
         raise ValueError("Invalid subject or target policy")
     if scene not in ("all", "flight") or (scene == "flight" and subject != "airplane"):
         raise ValueError("Invalid scene filter")
+    if not .25 <= scene_minimum <= 1 or not 0 <= scene_gap <= 1:
+        raise ValueError("Invalid scene thresholds")
     base = (op, margin, conf, mode, ratio, device, subject, targets)
     if extended: base += (scene,)
+    if with_thresholds: base += (scene_minimum, scene_gap)
     return base + ([Path(p) for p in paths],)
 
 def run_job(job):
-    op, margin, conf, mode, ratio, device, subject, targets, scene, paths = manifest(job, extended=True)
+    op, margin, conf, mode, ratio, device, subject, targets, scene, scene_minimum, scene_gap, paths = manifest(job, extended=True, with_thresholds=True)
     cancel = lambda: (job / "cancel").exists()
     if op == "focus":
         from focus import run_focus_job
@@ -201,7 +211,7 @@ def run_job(job):
             if scene == "flight":
                 from scene import SceneClassifier, FlightOnlyDetector
                 classifier = SceneClassifier(ROOT / "models", device)
-                detector = FlightOnlyDetector(detector, classifier)
+                detector = FlightOnlyDetector(detector, classifier, scene_minimum, scene_gap)
         seen = set()
         for index, raw in enumerate(paths, 1):
             if cancel():
@@ -237,6 +247,8 @@ def run_job(job):
     if op != "restore":
         lines += [f"Subject: {subject}", f"Targets: {targets}",
                   f"Mode: {mode}", f"Confidence: {conf}", f"Margin: {margin:.0%}", f"Scene filter: {scene}"]
+    if scene == "flight" and op != "restore":
+        lines += [f"Flight minimum: {scene_minimum:.3f}", f"Flight lead gap: {scene_gap:.3f}"]
     lines += [f"Success: {counts['ok']}",
              f"Skipped: {counts['skip']}", f"Errors: {counts['error']}",
              f"Not processed: {len(paths)-sum(counts.values())}",

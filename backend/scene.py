@@ -41,7 +41,7 @@ def decide_scene(scores, minimum=.65, gap=.15):
         return "unknown"
     ranked = sorted(scores.items(), key=lambda item:item[1], reverse=True)
     (label, best), (_, second) = ranked[:2]
-    if best < minimum or best-second < gap or label == "other":
+    if best < minimum or best <= second or best-second + 1e-12 < gap or label == "other":
         return "unknown"
     return label
 
@@ -95,18 +95,26 @@ class SceneClassifier:
 
 class FlightOnlyDetector:
     """Wrap the existing YOLO box detector, classify before crop coordinates are produced."""
-    def __init__(self, detector, classifier):
+    def __init__(self, detector, classifier, minimum=.65, gap=.15):
         self.detector=detector
         self.classifier=classifier
         self.description=detector.description
         self.last_scene=""
+        if not .25 <= minimum <= 1 or not 0 <= gap <= 1:
+            raise ValueError("Invalid scene thresholds")
+        self.minimum, self.gap = minimum, gap
     def detect(self,path,cancel):
         from detector import embedded_preview
         if cancel(): raise InterruptedError()
         image=embedded_preview(path)
-        label,scores=self.classifier.classify(image)
-        self.last_scene = "scene=" + label + " " + ", ".join(f"{k}={v:.3f}" for k,v in scores.items())
+        _,scores=self.classifier.classify(image)
+        label=decide_scene(scores,self.minimum,self.gap)
+        lead=scores["flight"]-max(scores[k] for k in PROMPTS if k!="flight")
+        self.last_scene = ("scene=" + label + " " + ", ".join(f"{k}={v:.3f}" for k,v in scores.items())
+                           + f"; flight lead={lead:.3f}; minimum={self.minimum:.3f}; required gap={self.gap:.3f}")
         if label!="flight":
             raise Skip("Flight-only filter: "+self.last_scene)
         if cancel(): raise InterruptedError()
-        return self.detector.detect_image(image,cancel)
+        result = self.detector.detect_image(image,cancel)
+        self.last_preview = image.info.get("airshow_preview_source","embedded preview")
+        return result

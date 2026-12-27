@@ -6,6 +6,16 @@ English | [简体中文](README_中文.md)
 
 Airshow Select helps aviation and bird photographers work through large Sony ARW photo collections. It detects aircraft or birds, groups burst sequences, finds visually similar frames, recommends distinct candidates, and temporarily crops around subjects so they are easier to evaluate in Lightroom Classic.
 
+## Lightroom Classic screenshots
+
+| Before subject cropping | After subject cropping |
+| --- | --- |
+| ![Library grid before subject cropping](docs/screenshots/lightroom-subject-cropping-before.png) | ![Library grid after subject cropping](docs/screenshots/lightroom-subject-cropping-grid.png) |
+
+**Burst culling results**
+
+![Burst culling result collections in Lightroom Classic](docs/screenshots/lightroom-burst-culling-collections.png)
+
 Built for Windows, with NVIDIA GPU acceleration as the preferred inference path. Photo analysis runs locally; an internet connection is needed for the initial installation and model downloads.
 
 **Current version:** v0.4.1 (beta)
@@ -135,8 +145,6 @@ Each command has the `Airshow Select：` prefix in the menu. Select the intended
 | Detection mode | Balanced | Balanced | Fast / Balanced / Thorough |
 | Per-burst collections | On | On | Optional; up to 150 burst groups |
 
-![Burst culling result collections in Lightroom Classic](docs/screenshots/lightroom-burst-culling-collections.png)
-
 The result collection set may contain the following collections (only non-empty categories are created):
 
 - **01 推荐精选** — Recommended: up to N distinct representatives per group, plus eligible single photos.
@@ -152,8 +160,6 @@ Near-duplicate suggestions use subject-crop luminance structure, low-resolution 
 Burst culling does not apply flight-only or autofocus-hit filters automatically; run those tools separately if needed. No Ctrl+S or XMP synchronization is required.
 
 ### B. Optional: flight-only filtering and subject cropping
-
-![Airshow photos with subject crops in the Lightroom Classic Library grid](docs/screenshots/lightroom-subject-cropping-grid.png)
 
 Default crop settings:
 

@@ -6,6 +6,16 @@
 
 Airshow Select 帮助航空摄影和鸟类摄影用户高效处理大量 Sony ARW 原片。插件可以识别飞机或鸟类主体，自动划分连拍序列，查找相似照片，推荐具有不同画面的最佳候选，并暂时裁剪主体周围的空白区域，让细节更易在 Lightroom Classic 图库中查看。
 
+## Lightroom Classic 实拍示例
+
+| 主体裁剪前 | 主体裁剪后 |
+| --- | --- |
+| ![主体裁剪前的图库网格](docs/screenshots/lightroom-subject-cropping-before.png) | ![主体裁剪后的图库网格](docs/screenshots/lightroom-subject-cropping-grid.png) |
+
+**连拍智能选片结果**
+
+![Lightroom Classic 的连拍智能选片结果集合](docs/screenshots/lightroom-burst-culling-collections.png)
+
 面向 Windows 平台，优先使用 NVIDIA GPU 加速。照片分析全部在本机进行；首次安装依赖和模型时需要互联网连接。
 
 **当前版本：** v0.4.1（测试版）
@@ -135,8 +145,6 @@ winget install --id OliverBetz.ExifTool -e
 | 检测模式 | 均衡 | 均衡 | 快速 / 均衡 / 精细 |
 | 单独连拍组集合 | 开启 | 开启 | 可选，最多 150 个连拍组 |
 
-![Lightroom Classic 的连拍智能选片结果集合](docs/screenshots/lightroom-burst-culling-collections.png)
-
 选片结果集合组可能包含以下集合（仅创建非空分类）：
 
 - **01 推荐精选**：每组最多 N 张不同画面的代表照片，以及分析可靠的单张照片。
@@ -152,8 +160,6 @@ winget install --id OliverBetz.ExifTool -e
 连拍智能选片不会自动套用仅飞行场景筛选或对焦命中筛选。如有需要，请独立运行对应功能。此工作流不需要 Ctrl+S 或同步 XMP。
 
 ### B. 可选：飞行场景筛选与主体裁剪
-
-![Lightroom Classic 图库网格中的航展照片主体裁剪示例](docs/screenshots/lightroom-subject-cropping-grid.png)
 
 默认裁剪参数：
 

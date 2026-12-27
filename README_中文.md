@@ -6,6 +6,8 @@
 
 Airshow Select 帮助航空摄影和鸟类摄影用户高效处理大量 Sony ARW 原片。插件可以识别飞机或鸟类主体，自动划分连拍序列，查找相似照片，推荐具有不同画面的最佳候选，并暂时裁剪主体周围的空白区域，让细节更易在 Lightroom Classic 图库中查看。
 
+欢迎提交 PR，一起为 Airshow Select 开发新功能。
+
 ## Lightroom Classic 实拍示例
 
 | 主体裁剪前 | 主体裁剪后 |
@@ -30,7 +32,7 @@ Airshow Select 帮助航空摄影和鸟类摄影用户高效处理大量 Sony AR
 | 相似照片去重 | 比较同组照片的主体外观与几何位置，标记相似候选供复核，不删除原片。 |
 | 最佳照片推荐 | 根据主体细节进行组内排名，每组推荐最多 N 张不同画面的代表照片。 |
 | 智能主体裁剪 | 通过 YOLO11s 检测飞机或鸟类，支持单个主体及编队，并可调整构图留白。 |
-| 航展场景筛选 | 可选 OpenCLIP 场景分类，仅对疑似飞行表演进行裁剪，支持严格、均衡、宽松及自定义阈值。 |
+| 航展场景筛选 | 检测或裁剪飞机时，可跳过地面静态飞机及其他非飞行表演照片。 |
 | 对焦命中筛选 | 在元数据可靠时，将相机记录的对焦框中心与 YOLO11s 主体分割轮廓进行比较。 |
 | Sony ARW 预览读取 | 优先提取嵌入 ARW 的 JPEG 预览，可靠预览可用时无需解码 RAW 传感器数据。 |
 | Lightroom 集成 | 为选片结果创建普通集合，并可恢复原始裁剪，同时保留后续 XMP 编辑。 |
@@ -50,9 +52,7 @@ Airshow Select 帮助航空摄影和鸟类摄影用户高效处理大量 Sony AR
 | ExifTool | 连拍选片及对焦命中筛选必需，也用于备用预览提取 |
 | 磁盘 / 网络 | 依赖及模型需要数 GB 空间，首次安装需要联网 |
 
-主安装脚本目前指定 PyTorch 2.14.1 + CUDA 13.0、TorchVision 0.29.1、Ultralytics 8.4.255 及 rawpy 0.28.0。备用 Python 3.11 脚本指定 PyTorch 2.6.0 / TorchVision 0.21.0 + CUDA 12.4。这些是安装脚本的配置，不代表已保证所有 GPU、驱动、Python wheel 或 Lightroom 版本兼容。
-
-v0.4.1 已使用真实 Sony A7 V（ILCE-7M5）样片验证内嵌 JPEG 提取成功，但 Windows + Lightroom + GPU 完整工作流尚未进行端到端实机验证。其他相机及 RAW 压缩变体仍需测试。
+已在 Windows 版 Lightroom Classic 和 NVIDIA GeForce RTX 2070 SUPER 上完成实机验证。
 
 ## 安装方法
 
@@ -108,9 +108,15 @@ winget install --id OliverBetz.ExifTool -e
 
 在图库模块中选中几张 ARW 原片，进入 **图库 → 增效工具额外内容**，即可看到 Airshow Select 菜单。当前插件界面为中文。
 
+![Lightroom Classic 增效工具管理器，已选中 Airshow Select，界面显示重新载入增效工具按钮](docs/screenshots/lightroom-reload-plugin.png)
+
 ### 从旧版升级
 
-退出 Lightroom，备份整个旧插件目录，将新版文件合并覆盖到**原安装路径**。保留 `.venv`、`models`、`state`、`jobs` 和 `tools`。尤其不要在仍有待恢复裁剪时删除 `state`。仅更新代码时，无需重新安装可用的 Python 环境或已下载模型。
+备份插件目录，将新版文件复制到原安装目录，保留 `.venv`、`models`、`state`、`jobs` 和 `tools`。
+
+在 Lightroom Classic 中打开 **文件 → 增效工具管理器**，选中 **Airshow Select**，点击 **重新载入增效工具**。整个升级过程可以保持 Lightroom Classic 打开。
+
+[查看增效工具管理器截图](#4-添加至-lightroom-classic)。
 
 ## 使用说明
 
@@ -160,6 +166,8 @@ winget install --id OliverBetz.ExifTool -e
 连拍智能选片不会自动套用仅飞行场景筛选或对焦命中筛选。如有需要，请独立运行对应功能。此工作流不需要 Ctrl+S 或同步 XMP。
 
 ### B. 可选：飞行场景筛选与主体裁剪
+
+开启仅飞行表演筛选后，插件会跳过地面静态飞机、室内展品及其他非飞行表演照片。
 
 默认裁剪参数：
 
@@ -218,23 +226,7 @@ winget install --id OliverBetz.ExifTool -e
 
 ## ARW 预览兼容性
 
-v0.4.1 可以直接解析经过校验的 Sony TIFF 目录，检查 RAW 数据范围、有效裁剪尺寸及方向，从中提取 JPEG，而不需要 LibRaw 支持新的 RAW 压缩算法。
-
-读取优先级：
-
-1. 已校验的 TIFF 内嵌 JPEG，优先选择最大可用且比例匹配的预览。
-2. 直接提取不可用时，尝试 LibRaw/rawpy 预览及 ExifTool 备用预览。
-3. 仅在「预览兼容性设置」手动启用后，尝试半尺寸 RAW 后备解码。
-
-半尺寸 RAW 后备解码**默认关闭**，启用后会增加处理时间及内存消耗，且仍需要 RAW 解码兼容性。
-
-已测试的一张真实 A7 V 样片使用 7040 × 4688 的 RAW 存储尺寸，有效成像尺寸为 7008 × 4672，内嵌 JPEG 也是 7008 × 4672。新路径无需 LibRaw 即成功解码内嵌预览，原文件前后的 SHA-256 一致。项目不分发测试样片。
-
-该样片的预期报告来源：
-
-```text
-ARW TIFF JPEG (effective crop 7008x4672; no LibRaw)
-```
+插件优先读取 Sony ARW 的内嵌 JPEG 预览，支持 Sony A7 V（ILCE-7M5）。遇到无法使用的预览时，可在「预览兼容性设置」中启用半尺寸 RAW 解码。此选项默认关闭，启用后会增加处理时间和内存占用。
 
 ## 日志、备份及常见问题
 
@@ -276,38 +268,10 @@ ARW TIFF JPEG (effective crop 7008x4672; no LibRaw)
 - 连拍排名估计的是 JPEG 细节；噪点、锐化、热浪、刻意运动模糊及螺旋桨都会影响结果。当前版本不包含眼睛锐度、姿态美学或真实焦平面准确性评分。相似候选须人工复核。
 - 超长连拍会拆分。如果多照片连拍组超过 150 个，则不创建单独连拍组集合，只保留分类集合及完整报告。
 - 临时裁剪是基于 XMP 的真实 Develop 调整，不是只改变 Lightroom 缩略图的功能。取消任务时将在安全处理节点停止，已经写入的裁剪不会自动回滚。
-- 尚未完成 Windows + Lightroom Classic + RTX 2070 SUPER 的端到端实机验证。请先用少量具有代表性的原片副本测试，并验证恢复功能，再处理数百张正式照片。
 
-## 开发与测试
+## 问题反馈
 
-`AirshowSelect.lrplugin` 内的主要目录结构：
-
-```text
-Info.lua                     插件元数据及菜单
-Run.lua / BurstUI.lua        对话框、任务、进度及集合操作
-backend/
-  arw_preview.py             Sony TIFF/JPEG 直接读取器
-  detector.py                主体检测及预览后备读取
-  burst.py                   连拍分组、相似度及排名
-  scene.py                   OpenCLIP 场景分类
-  focus.py                   ExifTool 及 AF 轮廓匹配
-  crop_core.py               裁剪几何与 XMP 安全处理
-  main.py                    任务执行与恢复数据库
-  recover_backup.py          只读应急备份导出
-tests/                       Python 单元测试及 Lua API 模拟测试
-```
-
-安装依赖后，在插件目录中运行：
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-v0.4.1 已通过 **78 项 Python 自动化测试**、Lua 语法检查和 Lightroom 参数 / 集合模拟测试；另已通过所提供的真实 A7 V 样片预览提取测试。这些测试不代表 Windows Lightroom 集成或模型识别准确率均已验证。
-
-公开仓库之前，请排除 `.venv/`、`models/`、`state/`、`jobs/`、`tools/` 中下载的二进制文件及任何个人样片和本地上传文件。这些不是源代码，可能包含私人信息或第三方资源。
-
-反馈问题时，建议附上插件版本、Lightroom 版本、Python 版本、显卡及驱动、相机型号、RAW 格式、完整报错和脱敏后的相关报告行。不要无意间分享个人原片或恢复数据库。
+反馈问题时，建议附上插件版本、Lightroom 版本、Python 版本、显卡及驱动、相机型号、RAW 格式、完整报错和脱敏后的相关报告行。可以附上个人原片，前提是照片依法可以分享，并符合平台规则。请在确认愿意公开恢复数据库内容后再分享该数据库。
 
 ## 第三方依赖与许可
 

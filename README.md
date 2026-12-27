@@ -6,6 +6,8 @@ English | [简体中文](README_中文.md)
 
 Airshow Select helps aviation and bird photographers work through large Sony ARW photo collections. It detects aircraft or birds, groups burst sequences, finds visually similar frames, recommends distinct candidates, and temporarily crops around subjects so they are easier to evaluate in Lightroom Classic.
 
+Pull requests are welcome. Help us build new features for Airshow Select.
+
 ## Lightroom Classic screenshots
 
 | Before subject cropping | After subject cropping |
@@ -30,7 +32,7 @@ Built for Windows, with NVIDIA GPU acceleration as the preferred inference path.
 | Near-duplicate detection | Compares subject appearance and geometry within each burst; flags similar candidates for review instead of deleting files. |
 | Best-frame recommendations | Ranks subject detail and recommends up to N distinct representatives per group. |
 | Subject-aware crop | Detects aircraft or birds with YOLO11s, supports single subjects or formations, and adds configurable breathing room. |
-| Airshow scene filtering | Optional OpenCLIP classification limits aircraft cropping to likely in-flight scenes. Strict, balanced, loose and custom thresholds are available. |
+| Airshow scene filtering | Skips static aircraft displays and other photos outside the flying display when scanning or cropping aircraft. |
 | Autofocus-hit screening | Compares the camera-recorded autofocus center against a YOLO11s segmentation contour, when reliable metadata is available. |
 | Sony ARW preview reader | Extracts embedded JPEG previews without decoding RAW sensor data whenever a reliable preview is available. |
 | Lightroom integration | Creates ordinary collections for culling results, and supports restoring the original crop while retaining newer XMP edits. |
@@ -50,9 +52,7 @@ Aircraft and bird modes have independently saved settings. Airshow Select does n
 | ExifTool | Required for burst culling and autofocus screening; also supports preview fallback |
 | Storage / network | Several GB for dependencies and model weights; internet required for first-time setup |
 
-The primary installer currently requests PyTorch 2.14.1 + CUDA 13.0, TorchVision 0.29.1, Ultralytics 8.4.255 and rawpy 0.28.0. The alternate Python 3.11 installer requests PyTorch 2.6.0 / TorchVision 0.21.0 with CUDA 12.4. These are installer configurations, not a guarantee that every GPU, driver, Python wheel or Lightroom version is compatible.
-
-A real Sony A7 V (ILCE-7M5) sample has been tested successfully for embedded JPEG extraction in v0.4.1. The full Windows/Lightroom/GPU workflow has not yet been validated end to end. Other cameras and RAW compression variants require testing.
+The Windows workflow has been verified in Lightroom Classic with an NVIDIA GeForce RTX 2070 SUPER.
 
 ## Installation
 
@@ -108,9 +108,15 @@ Go to **File → Plug-in Manager → Add**, select the `AirshowSelect.lrplugin` 
 
 In the Library module, select a few ARW originals and open **Library → Plug-in Extras**. The current plug-in menu labels are in Chinese.
 
+![Lightroom Classic Plug-in Manager with Airshow Select selected and the Reload Plug-in button visible](docs/screenshots/lightroom-reload-plugin.png)
+
 ### Updating an existing installation
 
-Close Lightroom, back up the entire plug-in folder, and merge the new files into the **existing installation path**. Keep `.venv`, `models`, `state`, `jobs` and `tools`. In particular, never delete `state` while original-crop backups are still needed. A working Python environment and downloaded models do not need to be reinstalled for a code-only update.
+Back up the plug-in folder and copy the new files into the existing installation folder. Keep `.venv`, `models`, `state`, `jobs` and `tools`.
+
+In Lightroom Classic, open **File → Plug-in Manager**, select **Airshow Select**, then click **Reload Plug-in**. Lightroom Classic can stay open throughout the update.
+
+[See the Plug-in Manager screenshot](#4-add-to-lightroom-classic).
 
 ## Usage
 
@@ -160,6 +166,8 @@ Near-duplicate suggestions use subject-crop luminance structure, low-resolution 
 Burst culling does not apply flight-only or autofocus-hit filters automatically; run those tools separately if needed. No Ctrl+S or XMP synchronization is required.
 
 ### B. Optional: flight-only filtering and subject cropping
+
+Use the flight-only filter to skip static aircraft displays, indoor exhibits and other photos outside the flying display.
 
 Default crop settings:
 
@@ -218,23 +226,7 @@ After review, create a hit-only collection or select the hits. This function doe
 
 ## ARW preview compatibility
 
-v0.4.1 extracts JPEG previews directly from a verified Sony TIFF directory, validating RAW data bounds, crop geometry and orientation instead of requiring LibRaw to decode the new compression format.
-
-Read priority:
-
-1. Verified TIFF-embedded JPEG (prefer the largest usable matching preview).
-2. LibRaw/rawpy preview and ExifTool alternatives when direct extraction is unavailable.
-3. Optional half-size RAW rendering, only if manually enabled in **预览兼容性设置**.
-
-The optional RAW fallback is **off by default**. It is slower, uses more memory and still requires compatible RAW decoding.
-
-A real A7 V sample had a RAW storage size of 7040 × 4688, an effective crop of 7008 × 4672, and a 7008 × 4672 embedded JPEG. The latter was decoded without LibRaw, and the original file's SHA-256 remained unchanged. No sample photograph is distributed with the project.
-
-Expected report source for this example:
-
-```text
-ARW TIFF JPEG (effective crop 7008x4672; no LibRaw)
-```
+The plug-in uses embedded JPEG previews from Sony ARW files, including the Sony A7 V (ILCE-7M5). If a usable preview is unavailable, enable half-size RAW rendering in **预览兼容性设置**. This option is off by default and increases processing time and memory use.
 
 ## Reports, backup and troubleshooting
 
@@ -276,38 +268,10 @@ The export command writes to a new file, not the original sidecar. Do not blindl
 - Burst rankings estimate JPEG detail; noise, sharpening, heat haze, intentional motion blur and propellers may distort ranking. This version does not score eye sharpness, artistic pose or actual focus-plane accuracy. Duplicate candidates must be reviewed.
 - Extremely long bursts are split. If there are more than 150 multi-photo groups, individual burst collections are omitted; category collections and the complete report remain available.
 - Temporary crops are XMP-based Develop edits, not a Lightroom thumbnail-only display feature. Cancellation stops at safe processing points; already applied crop writes are not automatically rolled back.
-- No end-to-end verification has yet been performed on the intended Windows + Lightroom Classic + RTX 2070 SUPER setup. Start with a small representative set of copies, then test restore before processing hundreds of originals.
 
-## Development and validation
+## Reporting issues
 
-The main structure inside `AirshowSelect.lrplugin` is:
-
-```text
-Info.lua                     Lightroom plug-in metadata and menus
-Run.lua / BurstUI.lua        Dialogs, jobs, progress and collection integration
-backend/
-  arw_preview.py             Direct Sony TIFF/JPEG reader
-  detector.py                Subject detection and preview fallback
-  burst.py                   Burst grouping, similarity and ranking
-  scene.py                   OpenCLIP scene classification
-  focus.py                   ExifTool and AF contour matching
-  crop_core.py               Crop geometry and XMP safety
-  main.py                    Job runner and recovery database
-  recover_backup.py          Read-only recovery export
-tests/                       Python unit tests and Lua API mocks
-```
-
-Run from the plug-in directory after installing dependencies:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-v0.4.1 passed **78 Python automated tests**, Lua syntax checks and mocked Lightroom preset/collection tests. The supplied A7 V sample independently passed the real preview-extraction test. These checks do not establish Windows Lightroom integration or model accuracy.
-
-Before publishing the repository, exclude private/runtime data such as `.venv/`, `models/`, `state/`, `jobs/`, downloaded binaries in `tools/`, and any example photos or local uploads. These are not source code and may contain private data or third-party assets.
-
-When reporting an issue, include the plug-in version, Lightroom version, Python version, GPU/driver, camera model, RAW format, exact error and redacted report rows. Do not include private originals or recovery databases unless intentionally sharing them.
+When reporting an issue, include the plug-in version, Lightroom version, Python version, GPU/driver, camera model, RAW format, exact error and redacted report rows. You may share your original photos if they can lawfully be shared and comply with the platform rules. Share recovery databases only when you intend to disclose their contents.
 
 ## Dependencies and licensing
 

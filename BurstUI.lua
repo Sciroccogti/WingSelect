@@ -40,7 +40,7 @@ function M.options(context,count,subject)
         }
     end
     local answer=LrDialogs.presentModalDialog {
-        title="Airshow Select — 连拍智能选片",
+        title="WingSelect — 连拍智能选片",
         actionVerb="分析",
         contents=f:column {
             bind_to_object=p,
@@ -127,7 +127,7 @@ end
 -- callback returns; create and populate them in separate transactions.
 local function createSet(catalog,name,parent)
     local set
-    catalog:withWriteAccessDo("Airshow Select 创建集合组",function()
+    catalog:withWriteAccessDo("WingSelect 创建集合组",function()
         set=catalog:createCollectionSet(name,parent,false)
         if not set then error("Collection set already exists") end
     end)
@@ -140,14 +140,14 @@ local function createCollections(catalog,parent,specs)
     -- Avoid an excessively long single catalog write for many burst groups.
     for first=1,#specs,20 do
         local last=math.min(#specs,first+19)
-        catalog:withWriteAccessDo("Airshow Select 创建选片集合",function()
+        catalog:withWriteAccessDo("WingSelect 创建选片集合",function()
             for j=first,last do
                 local c=catalog:createCollection(specs[j].name,parent,false)
                 if not c then error("Collection already exists: "..specs[j].name) end
                 created[j]=c
             end
         end)
-        catalog:withWriteAccessDo("Airshow Select 将照片加入集合",function()
+        catalog:withWriteAccessDo("WingSelect 将照片加入集合",function()
             for j=first,last do
                 if not created[j] then error("No collection: "..specs[j].name) end
                 created[j]:addPhotos(specs[j].photos)
@@ -200,7 +200,7 @@ function M.finish(catalog,photos,job,config,status,execError,canceled)
         "创建集合","仅保留报告")
     if choice~="ok" then return end
     local ok,err=LrTasks.pcall(function()
-        local set=createSet(catalog,"Airshow Select - Burst "..config[1].." "..LrPathUtils.leafName(job),nil)
+        local set=createSet(catalog,"WingSelect - Burst "..config[1].." "..LrPathUtils.leafName(job),nil)
         local collections=createCollections(catalog,set,specs)
         if #groups>0 then
             local groupSet=createSet(catalog,"05 连拍分组",set)

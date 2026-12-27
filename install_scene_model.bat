@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Airshow Select - flight scene model
+title WingSelect - flight scene model
 if not exist ".venv\Scripts\python.exe" (
     echo Install the base plugin first with install_windows.bat.
     pause

@@ -1,12 +1,12 @@
-# Airshow Select
+# WingSelect
 
 **面向 Adobe Lightroom Classic 的本地 AI 航展与打鸟选片、主体裁剪插件。**
 
 [English](README.md) | 简体中文
 
-Airshow Select 帮助航空摄影和鸟类摄影用户高效处理大量 Sony ARW 原片。插件可以识别飞机或鸟类主体，自动划分连拍序列，查找相似照片，推荐具有不同画面的最佳候选，并暂时裁剪主体周围的空白区域，让细节更易在 Lightroom Classic 图库中查看。
+WingSelect 帮助航空摄影和鸟类摄影用户高效处理大量 Sony ARW 原片。插件可以识别飞机或鸟类主体，自动划分连拍序列，查找相似照片，推荐具有不同画面的最佳候选，并暂时裁剪主体周围的空白区域，让细节更易在 Lightroom Classic 图库中查看。
 
-欢迎提交 PR，一起为 Airshow Select 开发新功能。
+欢迎提交 PR，一起为 WingSelect 开发新功能。
 
 ## Lightroom Classic 实拍示例
 
@@ -61,7 +61,7 @@ Airshow Select 帮助航空摄影和鸟类摄影用户高效处理大量 Sony AR
 解压版本 ZIP 安装包，或获取源代码目录，将其放置在可写的普通英文路径下，例如：
 
 ```text
-C:\AirshowSelect\AirshowSelect.lrplugin\
+C:\WingSelect\WingSelect.lrplugin\
 ```
 
 保留 `.lrplugin` 文件夹后缀，安装路径应避免百分号和感叹号。照片本身可以位于含空格或中文的路径中。
@@ -74,7 +74,7 @@ C:\AirshowSelect\AirshowSelect.lrplugin\
 pymanager install 3.15
 ```
 
-进入 `AirshowSelect.lrplugin`，运行：
+进入 `WingSelect.lrplugin`，运行：
 
 - `install_windows.bat`：创建独立的 `.venv`，安装依赖、下载 YOLO11s 并检查 CUDA 推理。
 - `check_gpu.bat`：检查 CUDA 可用性、张量运算、NMS 及 NVIDIA 驱动。
@@ -104,17 +104,17 @@ winget install --id OliverBetz.ExifTool -e
 
 ### 4. 添加至 Lightroom Classic
 
-打开 **文件 → 增效工具管理器 → 添加**，选择 `AirshowSelect.lrplugin` 文件夹并启用。
+打开 **文件 → 增效工具管理器 → 添加**，选择 `WingSelect.lrplugin` 文件夹并启用。
 
-在图库模块中选中几张 ARW 原片，进入 **图库 → 增效工具额外内容**，即可看到 Airshow Select 菜单。当前插件界面为中文。
+在图库模块中选中几张 ARW 原片，进入 **图库 → 增效工具额外内容**，即可看到 WingSelect 菜单。当前插件界面为中文。
 
-![Lightroom Classic 增效工具管理器，已选中 Airshow Select，界面显示重新载入增效工具按钮](docs/screenshots/lightroom-reload-plugin.png)
+![Lightroom Classic 增效工具管理器中的重新载入增效工具按钮](docs/screenshots/lightroom-reload-plugin.png)
 
 ### 从旧版升级
 
 备份插件目录，将新版文件复制到原安装目录，保留 `.venv`、`models`、`state`、`jobs` 和 `tools`。
 
-在 Lightroom Classic 中打开 **文件 → 增效工具管理器**，选中 **Airshow Select**，点击 **重新载入增效工具**。整个升级过程可以保持 Lightroom Classic 打开。
+在 Lightroom Classic 中打开 **文件 → 增效工具管理器**，选中 **WingSelect**，点击 **重新载入增效工具**。整个升级过程可以保持 Lightroom Classic 打开。
 
 [查看增效工具管理器截图](#4-添加至-lightroom-classic)。
 
@@ -131,7 +131,7 @@ winget install --id OliverBetz.ExifTool -e
 | 预览兼容性设置 | 可选开启半尺寸 RAW 后备解码 |
 | 恢复原裁剪 | 从恢复数据库还原原始裁剪 |
 
-每条命令均以 `Airshow Select：` 为前缀。请明确选中准备处理的原片；虚拟副本不参与处理。
+每条命令均以 `WingSelect：` 为前缀。请明确选中准备处理的原片；虚拟副本不参与处理。
 
 ### A. 推荐工作流：连拍智能选片
 

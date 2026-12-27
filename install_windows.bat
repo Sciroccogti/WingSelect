@@ -1,8 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Airshow Select setup - Python 3.15 x64 and CUDA 13.0
-echo Airshow Select setup for standard Python 3.15 x64.
+title WingSelect setup - Python 3.15 x64 and CUDA 13.0
+echo WingSelect setup for standard Python 3.15 x64.
 echo Downloads several GB of packages and model weights on first setup.
 echo.
 
@@ -40,7 +40,7 @@ echo Testing real CUDA inference with YOLO11s...
 if errorlevel 1 goto gpu_fail
 
 echo.
-echo Setup finished. Add or reload the AirshowSelect.lrplugin directory in Lightroom Classic.
+echo Setup finished. Add or reload this plug-in directory in Lightroom Classic.
 pause
 exit /b 0
 

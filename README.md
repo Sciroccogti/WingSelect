@@ -1,12 +1,12 @@
-# Airshow Select
+# WingSelect
 
 **Local AI-assisted photo culling and subject cropping for Adobe Lightroom Classic.**
 
 English | [简体中文](README_中文.md)
 
-Airshow Select helps aviation and bird photographers work through large Sony ARW photo collections. It detects aircraft or birds, groups burst sequences, finds visually similar frames, recommends distinct candidates, and temporarily crops around subjects so they are easier to evaluate in Lightroom Classic.
+WingSelect helps aviation and bird photographers work through large Sony ARW photo collections. It detects aircraft or birds, groups burst sequences, finds visually similar frames, recommends distinct candidates, and temporarily crops around subjects so they are easier to evaluate in Lightroom Classic.
 
-Pull requests are welcome. Help us build new features for Airshow Select.
+Pull requests are welcome. Help us build new features for WingSelect.
 
 ## Lightroom Classic screenshots
 
@@ -37,7 +37,7 @@ Built for Windows, with NVIDIA GPU acceleration as the preferred inference path.
 | Sony ARW preview reader | Extracts embedded JPEG previews without decoding RAW sensor data whenever a reliable preview is available. |
 | Lightroom integration | Creates ordinary collections for culling results, and supports restoring the original crop while retaining newer XMP edits. |
 
-Aircraft and bird modes have independently saved settings. Airshow Select does not automatically delete or reject photos, overwrite ratings, or change color labels.
+Aircraft and bird modes have independently saved settings. WingSelect does not automatically delete or reject photos, overwrite ratings, or change color labels.
 
 ## Compatibility and requirements
 
@@ -61,7 +61,7 @@ The Windows workflow has been verified in Lightroom Classic with an NVIDIA GeFor
 Extract the versioned release ZIP, or obtain the source directory, to a writable ASCII-only path such as:
 
 ```text
-C:\AirshowSelect\AirshowSelect.lrplugin\
+C:\WingSelect\WingSelect.lrplugin\
 ```
 
 Keep the `.lrplugin` folder extension. Avoid percent and exclamation marks in the installation path. Photo paths can contain spaces and Chinese characters.
@@ -74,7 +74,7 @@ Install standard Python 3.15 x64 from [python.org](https://www.python.org/downlo
 pymanager install 3.15
 ```
 
-Inside `AirshowSelect.lrplugin`, run:
+Inside `WingSelect.lrplugin`, run:
 
 - `install_windows.bat` — creates the private `.venv`, installs dependencies, downloads YOLO11s and checks CUDA inference.
 - `check_gpu.bat` — checks CUDA availability, tensor operations, NMS and the NVIDIA driver.
@@ -104,17 +104,17 @@ The flight-only filter is enabled by default in aircraft scan/crop dialogs. If t
 
 ### 4. Add to Lightroom Classic
 
-Go to **File → Plug-in Manager → Add**, select the `AirshowSelect.lrplugin` folder, and enable the plug-in.
+Go to **File → Plug-in Manager → Add**, select the `WingSelect.lrplugin` folder, and enable the plug-in.
 
 In the Library module, select a few ARW originals and open **Library → Plug-in Extras**. The current plug-in menu labels are in Chinese.
 
-![Lightroom Classic Plug-in Manager with Airshow Select selected and the Reload Plug-in button visible](docs/screenshots/lightroom-reload-plugin.png)
+![Reload Plug-in button in Lightroom Classic Plug-in Manager](docs/screenshots/lightroom-reload-plugin.png)
 
 ### Updating an existing installation
 
 Back up the plug-in folder and copy the new files into the existing installation folder. Keep `.venv`, `models`, `state`, `jobs` and `tools`.
 
-In Lightroom Classic, open **File → Plug-in Manager**, select **Airshow Select**, then click **Reload Plug-in**. Lightroom Classic can stay open throughout the update.
+In Lightroom Classic, open **File → Plug-in Manager**, select **WingSelect**, then click **Reload Plug-in**. Lightroom Classic can stay open throughout the update.
 
 [See the Plug-in Manager screenshot](#4-add-to-lightroom-classic).
 
@@ -131,7 +131,7 @@ In Lightroom Classic, open **File → Plug-in Manager**, select **Airshow Select
 | 预览兼容性设置 | Toggle optional half-size RAW rendering fallback |
 | 恢复原裁剪 | Restore the original crop from the recovery database |
 
-Each command has the `Airshow Select：` prefix in the menu. Select the intended originals explicitly; virtual copies are excluded.
+Each command has the `WingSelect：` prefix in the menu. Select the intended originals explicitly; virtual copies are excluded.
 
 ### A. Recommended workflow: burst culling
 

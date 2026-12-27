@@ -1,4 +1,4 @@
-"""Airshow Select worker. Invoked by Lightroom through a UTF-8 job manifest."""
+"""WingSelect worker. Invoked by Lightroom through a UTF-8 job manifest."""
 from __future__ import annotations
 import argparse
 import contextlib
@@ -34,7 +34,7 @@ def single_instance():
                 import fcntl
                 fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as e:
-            raise RuntimeError("Another Airshow Select job is running.") from e
+            raise RuntimeError("Another WingSelect job is running.") from e
         yield
 
 def open_db(path):
@@ -115,7 +115,7 @@ def restore_one(db, raw):
     key, size, mtime = identity(raw)
     rec = active_backup(db, key)
     if not rec:
-        raise Skip("No active Airshow Select backup")
+        raise Skip("No active WingSelect backup")
     bid, saved_size, saved_mtime, original_json, applied_json, phase = rec
     if (size, mtime) != (saved_size, saved_mtime):
         raise Skip("RAW identity changed; backup retained for manual review")

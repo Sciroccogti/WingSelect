@@ -153,7 +153,7 @@ local function options(context, operation, count, subject)
     end
     local title = ({scan="仅检测", apply="自动主体裁剪", restore="恢复原裁剪", focus="对焦命中筛选"})[operation]
     local heading = operation == "restore" and title or presetTitle .. " — " .. title
-    local answer = LrDialogs.presentModalDialog { title = "Airshow Select — " .. heading,
+    local answer = LrDialogs.presentModalDialog { title = "WingSelect — " .. heading,
         contents = f:column(controls), actionVerb = "开始" }
     if answer ~= "ok" then return nil end
     if operation == "restore" then
@@ -203,7 +203,7 @@ local function run(context, operation, subject)
     -- The Windows shell and Lua's io.open are safest with an ASCII install path.
     -- Photo paths are transported separately as UTF-8, never passed to the shell.
     if root:find("[^%z\1-\127]") or root:find('["%%!\r\n]') then
-        LrDialogs.message("安装路径不支持", "请将插件解压到普通英文路径，如 C:\\AirshowSelect\\AirshowSelect.lrplugin。照片目录可以包含中文。", "error")
+        LrDialogs.message("安装路径不支持", "请将插件解压到普通英文路径，如 C:\\WingSelect\\WingSelect.lrplugin。照片目录可以包含中文。", "error")
         return
     end
     local python = child(root, ".venv\\Scripts\\python.exe")
@@ -241,7 +241,7 @@ local function run(context, operation, subject)
         lines[#lines+1] = p
     end
     write(child(job, "manifest.txt"), table.concat(lines, "\n") .. "\n")
-    local scope = LrProgressScope { title = "Airshow Select", functionContext = context }
+    local scope = LrProgressScope { title = "WingSelect", functionContext = context }
     scope:setPortionComplete(0, #paths)
     scope:setCaption("初始化 AI…")
     local command = '""' .. python .. '" "' .. script .. '" "' .. job .. '""'
@@ -294,11 +294,11 @@ local function run(context, operation, subject)
         if choice == "ok" then
             local collection
             local ok, msg = LrTasks.pcall(function()
-                catalog:withWriteAccessDo("Airshow Select 对焦集合", function()
-                    collection = catalog:createCollection("Airshow Select - AF " .. subject .. " " .. LrPathUtils.leafName(job), nil, false)
+                catalog:withWriteAccessDo("WingSelect 对焦集合", function()
+                    collection = catalog:createCollection("WingSelect - AF " .. subject .. " " .. LrPathUtils.leafName(job), nil, false)
                     if not collection then error("Collection already exists") end
                 end)
-                catalog:withWriteAccessDo("Airshow Select 添加命中照片", function()
+                catalog:withWriteAccessDo("WingSelect 添加命中照片", function()
                     collection:addPhotos(hits)
                 end)
                 catalog:setActiveSources({collection})
@@ -361,7 +361,7 @@ function M.start(operation, subject)
     end
     _G.AirshowSelectRunning = true
     LrTasks.startAsyncTask(function()
-        LrFunctionContext.callWithContext("Airshow Select", function(context)
+        LrFunctionContext.callWithContext("WingSelect", function(context)
             context:addCleanupHandler(function() _G.AirshowSelectRunning = false end)
             LrDialogs.attachErrorDialogToFunctionContext(context)
             run(context, operation, subject)

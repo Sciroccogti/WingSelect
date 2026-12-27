@@ -23,7 +23,7 @@ def exiftool_path(root):
 def normalized_path(path):
     return os.path.normcase(os.path.abspath(os.fspath(path)))
 
-def read_metadata(exe, paths, job):
+def read_metadata(exe, paths, job, extra_tags=()):
     """Read a bounded batch using a UTF-8 argfile (never any write options)."""
     fd, name = tempfile.mkstemp(dir=job, prefix="af-",suffix=".args")
     argfile=Path(name)
@@ -35,7 +35,7 @@ def read_metadata(exe, paths, job):
                 f.write(full+"\n")
         args=[exe,"-charset","filename=UTF8","-j","-G1","-a",
               "-FocusLocation","-FocusFrameSize","-FocusMode","-FocusMode2","-FocusMode3",
-              "-Orientation","-Model","-@",str(argfile)]
+              "-Orientation","-Model"] + ["-"+tag for tag in extra_tags if tag!="Model"] + ["-@",str(argfile)]
         proc=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=180,
                             creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         try:

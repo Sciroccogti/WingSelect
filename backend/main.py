@@ -188,6 +188,13 @@ def manifest(job, extended=False, with_thresholds=False):
     return base + ([Path(p) for p in paths],)
 
 def run_job(job):
+    with (job / "manifest.txt").open(encoding="utf-8-sig") as f:
+        burst_job = f.readline().strip() == "AIRSHOWBURST1"
+    if burst_job:
+        from burst import parse_manifest, run_burst_job
+        options, paths = parse_manifest(job)
+        with single_instance():
+            return run_burst_job(ROOT,job,paths,options,lambda: (job / "cancel").exists())
     op, margin, conf, mode, ratio, device, subject, targets, scene, scene_minimum, scene_gap, paths = manifest(job, extended=True, with_thresholds=True)
     cancel = lambda: (job / "cancel").exists()
     if op == "focus":

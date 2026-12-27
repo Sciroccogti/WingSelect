@@ -24,6 +24,7 @@ local function read(path)
 end
 
 local function options(context, operation, count, subject)
+    if operation == "burst" then return require("BurstUI").options(context,count,subject) end
     local prefs = LrPrefs.prefsForPlugin()
     local p = LrBinding.makePropertyTable(context)
     local isBird = subject == "bird"
@@ -233,7 +234,7 @@ local function run(context, operation, subject)
     LrFileUtils.createAllDirectories(jobs)
     local job = LrFileUtils.chooseUniqueFileName(child(jobs, os.date("%Y%m%d-%H%M%S")))
     LrFileUtils.createAllDirectories(job)
-    local lines = { "AIRSHOWSELECT4", operation }
+    local lines = operation == "burst" and { "AIRSHOWBURST1" } or { "AIRSHOWSELECT4", operation }
     for _, v in ipairs(config) do lines[#lines+1] = v end
     for _, p in ipairs(paths) do
         if p:find("[\r\n]") then error("Unsupported newline in photo path") end
@@ -267,6 +268,10 @@ local function run(context, operation, subject)
         LrTasks.sleep(.35)
     end
     scope:done()
+    if operation == "burst" then
+        require("BurstUI").finish(catalog,photos,job,config,status,execError,canceled)
+        return
+    end
     if operation == "focus" then
         local summary = read(child(job, "summary.txt"))
         local err = read(child(job, "error.txt")) or execError

@@ -83,7 +83,7 @@ def candidate_preview(data, sw, sh, source, notes):
             image=im.convert("RGB")
             image.info["airshow_preview_source"]=source
             return image
-    except (OSError, ValueError, SyntaxError):
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         notes.append(f"{source}=unreadable")
         return None
 
@@ -125,14 +125,35 @@ def alternate_previews(path, sw, sh, notes):
     return best
 
 def embedded_preview(path: Path):
-    import rawpy
     from PIL import Image
-    try:
-        raw = rawpy.imread(str(path))
-    except (OSError, rawpy.LibRawIOError, UnicodeError):
-        with path.open("rb") as f:
-            raw = rawpy.imread(f)
+    from arw_preview import direct_preview
+    path=Path(path)
     notes=[]
+    image,layout=direct_preview(path,candidate_preview,notes)
+    if image is not None:
+        return image
+
+    def independent_fallback(reason):
+        notes.append(reason)
+        if layout is not None:
+            image=alternate_previews(path,*layout.crop,notes)
+            if image is not None: return image
+        raise Skip("No verified preview; " + "; ".join(notes))
+
+    try:
+        import rawpy
+    except ImportError:
+        return independent_fallback("LibRaw/rawpy unavailable")
+    try:
+        try:
+            raw = rawpy.imread(str(path))
+        except (OSError, rawpy.LibRawIOError, UnicodeError):
+            with path.open("rb") as f:
+                raw = rawpy.imread(f)
+    except (OSError, rawpy.LibRawError, UnicodeError, ValueError) as e:
+        # A valid Sony file can use a compression type not supported by the
+        # bundled LibRaw. Do not reject it before checking its independent JPEG.
+        return independent_fallback(f"LibRaw open failed: {type(e).__name__}: {e}")
     with raw:
         sizes = raw.sizes
         if sizes.flip != 0:

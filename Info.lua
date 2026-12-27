@@ -3,7 +3,7 @@ return {
     LrSdkMinimumVersion = 6.0,
     LrToolkitIdentifier = "local.airshowselect.arw",
     LrPluginName = "Airshow Select | 航展 & 打鸟",
-    VERSION = { major = 0, minor = 4, revision = 0, build = 1 },
+    VERSION = { major = 0, minor = 4, revision = 1, build = 1 },
     LrLibraryMenuItems = {
         { title = "Airshow Select：航展 — 仅检测", file = "Scan.lua", enabledWhen = "photosSelected" },
         { title = "Airshow Select：航展 — 飞机主体裁剪", file = "Apply.lua", enabledWhen = "photosSelected" },

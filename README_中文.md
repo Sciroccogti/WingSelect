@@ -1,4 +1,4 @@
-# Airshow Select 航展 & 打鸟选片 · 0.4.0 测试版
+# Airshow Select 航展 & 打鸟选片 · 0.4.1 测试版
 
 适用：Windows 10/11 64 位、Lightroom Classic、Sony ARW、RTX 2070 SUPER。  
 这是本地运行的 Lightroom Classic 插件 + Python 后端，不需要把照片上传到云端。
@@ -8,6 +8,16 @@
 Lightroom Classic 没有可靠的正式 SDK 接口让插件在图库中单独改变每张缩略图的视窗，也没有公开支持任意裁剪坐标的稳定批量接口。因此插件通过 XMP 对**实际的非破坏性裁剪参数**进行临时修改，而不是改变图库 UI；需要两次手动同步元数据。它不改 RAW 像素，也不直接改 Lightroom 的 .lrcat/.lrcat-data 文件。请先备份目录，使用少量复制出来的 ARW 在测试目录中验证。
 
 本版没有在 Windows + LrC + 2070 SUPER + 真实 Sony ARW 环境中做端到端实测。Python 的几何和模拟 XMP 已测试，Lua 已做语法检查。Python 3.15 依赖的发行兼容性已经查证，但本机也未实际下载并运行 CUDA 13.0 这组依赖。首次正式使用前，必须用你的样片检查坐标与 LrC 的实际裁剪效果。不同机型预览可能存在尺寸、色彩、几何校正差异。
+
+## v0.4.1 Sony A7 V 新压缩 ARW 兼容性修复
+
+若旧版报 `LibRawFileUnsupportedError: b'Unsupported file format or not RAW file'`，不代表文件必定损坏。某些 Sony 新款相机或新压缩格式可能无法由当前 LibRaw 打开，但 ARW 内嵌 JPEG 仍完整可用。
+
+新版默认首先直接读取 Sony ARW 的 TIFF 目录：检查 SONY 标识、原始方向、CFA RAW 数据范围及明确的有效裁剪尺寸（DefaultCropSize / SonyCropSize 及对应原点）；从 TIFF 中明示的 JPEG 偏移/长度提取最大可用、比例匹配的 JPEG。不搜索任意字节、不强制缩放，也不读取/解码 RAW 像素。不需要依赖 LibRaw 支持新的 RAW 压缩算法。找不到可靠的目录或预览时才回退至原版 LibRaw/ExifTool 路径；如无法安全读取则报告原因并跳过。仍不支持旋转/镜像坐标；真实裁剪对齐请用少量原片验证。
+
+已用真实 ILCE-7M5 样片验证：RAW 存储区域 7040×4688，有效裁剪 7008×4672，压缩标签 32766，最大内嵌 JPEG 7008×4672。新的直接读取路径成功解码高清 JPEG，原片 SHA-256 在前后相同。报告来源为 `ARW TIFF JPEG (effective crop 7008x4672; no LibRaw)`。样片不包含在插件包中。仍未在 Windows Lightroom 或 RTX 2070 SUPER 上实际运行 YOLO/裁剪全流程。
+
+此修复共享于航展、打鸟、连拍智能选片与对焦命中功能。连拍和对焦的元数据读取仍使用原有 ExifTool。更新只需合并覆盖插件文件，无需重新安装 Python/CUDA 或模型。
 
 ## v0.4.0 连拍智能选片：时间分组 + 相似候选 + 最佳推荐
 
@@ -52,7 +62,7 @@ Lightroom Classic 没有可靠的正式 SDK 接口让插件在图库中单独改
 
 ## v0.3.2 Sony 无损压缩 RAW 的填充区域修复
 
-Sony 某些无损压缩 ARW 使用 512 像素对齐的存储区域，例如 7168×5120，但实际成像区域为 7008×4672。若 LibRaw 将存储区域当成可见区域，旧版会误判预览比例。本版仅对符合近全尺寸、每轴不足一块填充的 ARW 区域尝试修正：优先读取 rawpy 的 crop_width/crop_height，缺失时用 ExifTool 的 SonyCropSize/DefaultCropSize（若冲突则拒绝）。找到可信尺寸后仍执行原有 JPEG 宽高比校验，不从 JPEG 尺寸猜测，不拉伸，不强制解码 RAW。若缺少有效元数据仍保守跳过。报告会注明修正尺寸。请先用少量照片验证 LrC 的裁剪对齐。
+Sony 某些无损压缩 ARW 使用 512 像素对齐的存储区域，例如 7168×5120，但实际成像区域为 7008×4672。若 LibRaw 将存储区域当成可见区域，旧版会误判预览比例。本版仅对符合近全尺寸、每轴不足一块填充的 ARW 区域尝试修正：在旧版 LibRaw 回退路径中，优先读取 rawpy 的 crop_width/crop_height，缺失时用 ExifTool 的 SonyCropSize/DefaultCropSize（若冲突则拒绝）。找到可信尺寸后仍执行原有 JPEG 宽高比校验，不从 JPEG 尺寸猜测，不拉伸，不强制解码 RAW。若缺少有效元数据仍保守跳过。报告会注明修正尺寸。请先用少量照片验证 LrC 的裁剪对齐。
 
 ## v0.3.1 预览宽高比兼容性修复
 

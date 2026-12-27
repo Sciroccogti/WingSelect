@@ -253,8 +253,9 @@ local function run(context, operation, subject)
     end)
     local canceled = false
     while not finished do
-        local progress = read(child(job, "progress.txt"))
-        if progress then
+        -- The backend can replace progress.txt while Lightroom is opening it.
+        local ok, progress = LrTasks.pcall(read, child(job, "progress.txt"))
+        if ok and progress then
             local done, total = progress:match("(%d+)%s+(%d+)")
             if done and total then
                 scope:setPortionComplete(tonumber(done), tonumber(total))
